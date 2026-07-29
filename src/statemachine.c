@@ -18,17 +18,22 @@
 
 #include "statemachine.h"
 
-static struct state *find_next(struct state *state, struct event *ev)
+static struct state *find_next(struct state *state, int event_type,
+                               struct event *ev, int *next_event)
 {
+    *next_event = 0;
     for (int i = 0; i < state->trans_count; i++) {
         struct trans *t = &state->trans[i];
-        if (t->event != ev->type)
+        if (t->event != event_type)
             continue;
-        if (!t->guard)
+        if (!t->guard) {
             return t->next;
-        struct state *target = t->guard(state->data, ev);
-        if (target)
-            return target;
+        }
+        int ret = t->guard(state->data, ev);
+        if (ret < 0)
+            continue;
+        *next_event = ret;
+        return t->next;
     }
     return NULL;
 }
@@ -53,34 +58,37 @@ int fsm_handle_event(struct fsm *fsm, struct event *ev)
     if (!fsm || !ev || !fsm->current)
         return FSM_ERR_ARG;
 
-    struct state *cur = fsm->current;
-    struct state *next = find_next(cur, ev);
-    if (!next)
-        return FSM_NO_CHANGE;
+    bool changed = false;
+    int event_type = ev->type;
 
-    if (cur->on_exit)
-        cur->on_exit(cur->data, ev);
+    while (1) {
+        int next_event = 0;
+        struct state *next = find_next(fsm->current, event_type, ev, &next_event);
+        if (!next) {
+            if (!changed)
+                return FSM_NO_CHANGE;
+            return FSM_CHANGED;
+        }
 
-    cur = next;
-    while (cur) {
+        changed = true;
+
+        if (fsm->current->on_exit)
+            fsm->current->on_exit(fsm->current->data, ev);
+
         fsm->previous = fsm->current;
-        fsm->current = cur;
+        fsm->current = next;
 
-        if (cur->on_enter)
-            cur->on_enter(cur->data, ev);
+        if (next->on_enter)
+            next->on_enter(next->data, ev);
 
-        if (cur->on_action)
-            cur->on_action(cur->data, ev);
+        if (next->on_action)
+            next->on_action(next->data, ev);
 
-        next = find_next(cur, ev);
+        if (next_event == 0)
+            return FSM_CHANGED;
 
-        if (next && cur->on_exit)
-            cur->on_exit(cur->data, ev);
-
-        cur = next;
+        event_type = next_event;
     }
-
-    return FSM_CHANGED;
 }
 
 struct state *fsm_current(struct fsm *fsm)

@@ -25,7 +25,10 @@ enum {
     EVT_CMD_A = 1,
     EVT_CMD_B,
     EVT_CMD_C,
-    EVT_DONE_OK,
+    EVT_A_TO_B,
+    EVT_A_TO_C,
+    EVT_B_TO_IDLE,
+    EVT_C_TO_IDLE,
 };
 
 static struct state state_idle;
@@ -41,15 +44,8 @@ static void idle_enter(void *data, struct event *ev)
 
 static void idle_action(void *data, struct event *ev)
 {
-    (void)data;
-    printf("[idle] action -> auto transition\n");
-    ev->type = EVT_DONE_OK;
-}
-
-static void idle_exit(void *data, struct event *ev)
-{
     (void)data; (void)ev;
-    printf("[idle] exit\n");
+    printf("[idle] action\n");
 }
 
 static void a_enter(void *data, struct event *ev)
@@ -60,9 +56,8 @@ static void a_enter(void *data, struct event *ev)
 
 static void a_action(void *data, struct event *ev)
 {
-    (void)data;
+    (void)data; (void)ev;
     printf("[A] action\n");
-    ev->type = EVT_DONE_OK;
 }
 
 static void a_exit(void *data, struct event *ev)
@@ -79,9 +74,8 @@ static void b_enter(void *data, struct event *ev)
 
 static void b_action(void *data, struct event *ev)
 {
-    (void)data;
+    (void)data; (void)ev;
     printf("[B] action\n");
-    ev->type = EVT_DONE_OK;
 }
 
 static void b_exit(void *data, struct event *ev)
@@ -98,9 +92,8 @@ static void c_enter(void *data, struct event *ev)
 
 static void c_action(void *data, struct event *ev)
 {
-    (void)data;
+    (void)data; (void)ev;
     printf("[C] action\n");
-    ev->type = EVT_DONE_OK;
 }
 
 static void c_exit(void *data, struct event *ev)
@@ -109,40 +102,41 @@ static void c_exit(void *data, struct event *ev)
     printf("[C] exit\n");
 }
 
-static struct state *guard_idle_to_a(void *data, struct event *ev)
+static int guard_mode(void *data, struct event *ev)
 {
     (void)data; (void)ev;
-    return &state_a;
+    return EVT_A_TO_B;
 }
 
-static struct state *guard_a_to_b(void *data, struct event *ev)
+static int guard_b_exit(void *data, struct event *ev)
 {
     (void)data; (void)ev;
-    return &state_b;
+    return EVT_B_TO_IDLE;
 }
 
-static struct state *guard_b_to_c(void *data, struct event *ev)
+static int guard_c_exit(void *data, struct event *ev)
 {
     (void)data; (void)ev;
-    return &state_c;
+    return EVT_C_TO_IDLE;
 }
 
 static struct trans idle_trans[] = {
-    {EVT_CMD_A, guard_idle_to_a, NULL},
-    {EVT_CMD_B, NULL, &state_b},
-    {EVT_CMD_C, NULL, &state_c},
+    {EVT_CMD_A, guard_mode,   &state_a},
+    {EVT_CMD_B, guard_b_exit, &state_b},
+    {EVT_CMD_C, guard_c_exit, &state_c},
 };
 
 static struct trans a_trans[] = {
-    {EVT_DONE_OK, guard_a_to_b, NULL},
+    {EVT_A_TO_B, guard_b_exit, &state_b},
+    {EVT_A_TO_C, guard_c_exit, &state_c},
 };
 
 static struct trans b_trans[] = {
-    {EVT_DONE_OK, guard_b_to_c, NULL},
+    {EVT_B_TO_IDLE, NULL, &state_idle},
 };
 
 static struct trans c_trans[] = {
-    {EVT_DONE_OK, NULL, &state_idle},
+    {EVT_C_TO_IDLE, NULL, &state_idle},
 };
 
 static struct state state_idle = {
@@ -151,12 +145,12 @@ static struct state state_idle = {
     .data        = NULL,
     .on_enter    = idle_enter,
     .on_action   = idle_action,
-    .on_exit     = idle_exit,
+    .on_exit     = NULL,
 };
 
 static struct state state_a = {
     .trans       = a_trans,
-    .trans_count = 1,
+    .trans_count = 2,
     .data        = NULL,
     .on_enter    = a_enter,
     .on_action   = a_action,
@@ -195,6 +189,9 @@ int main(void)
     struct fsm sm;
     struct event ev;
 
+    printf("=== State Machine Demo ===\n");
+    printf("chain: idle -> A -> B -> idle  (via guard chaining)\n\n");
+
     fsm_init(&sm, &state_idle);
     printf("initial state: %s\n\n", state_name(fsm_current(&sm)));
 
@@ -214,5 +211,6 @@ int main(void)
         sleep(1);
     }
 
+    printf("=== Demo Finished ===\n");
     return 0;
 }

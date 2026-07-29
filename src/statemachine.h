@@ -36,21 +36,21 @@ struct state;
  * @brief 状态迁移
  */
 struct trans {
-    int event;                                             // 触发事件
-    struct state *(*guard)(void *data, struct event *ev); // NULL 无条件，返回非空则跳转到返回的状态
-    struct state *next;                                   // 目标状态，guard 为 NULL 时使用
+    int event;                                      // 触发事件
+    int (*guard)(void *data, struct event *ev);     // 守卫，返回 next_event（>0 继续，0 停止，<0 跳过此条目）
+    struct state *next;                             // 目标状态
 };
 
 /**
  * @brief 状态
  */
 struct state {
-    void *data;                                      // 状态关联数据
+    void *data;                         // 状态关联数据
     void (*on_enter)(void *data, struct event *ev);
     void (*on_action)(void *data, struct event *ev);
-    void (*on_exit)(void *data, struct  event *ev);
-    struct trans *trans;                              // 迁移表
-    int trans_count;                                 // 0 = 终态
+    void (*on_exit)(void *data, struct event *ev);
+    struct trans *trans;                // 迁移表
+    int trans_count;                    // 0 = 终态
 };
 
 /**

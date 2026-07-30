@@ -18,7 +18,6 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <unistd.h>
 #include "statemachine.h"
 
 enum {
@@ -102,41 +101,71 @@ static void c_exit(void *data, struct event *ev)
     printf("[C] exit\n");
 }
 
-static int guard_mode(void *data, struct event *ev)
+static bool gd_e_a(void *data, struct event *ev)
+{
+    (void)data; (void)ev;
+    return true;
+}
+
+static bool gd_e_b(void *data, struct event *ev)
+{
+    (void)data; (void)ev;
+    return true;
+}
+
+static bool gd_e_c(void *data, struct event *ev)
+{
+    (void)data; (void)ev;
+    return true;
+}
+
+static bool gd_e_idle(void *data, struct event *ev)
+{
+    (void)data; (void)ev;
+    return true;
+}
+
+static int gd_n_mode(void *data, struct event *ev)
 {
     (void)data; (void)ev;
     return EVT_A_TO_B;
 }
 
-static int guard_b_exit(void *data, struct event *ev)
+static int gd_n_b(void *data, struct event *ev)
 {
     (void)data; (void)ev;
     return EVT_B_TO_IDLE;
 }
 
-static int guard_c_exit(void *data, struct event *ev)
+static int gd_n_c(void *data, struct event *ev)
 {
     (void)data; (void)ev;
     return EVT_C_TO_IDLE;
 }
 
+static int gd_n_stop(void *data, struct event *ev)
+{
+    (void)data; (void)ev;
+    return 0;
+}
+
 static struct trans idle_trans[] = {
-    {EVT_CMD_A, guard_mode,   &state_a},
-    {EVT_CMD_B, guard_b_exit, &state_b},
-    {EVT_CMD_C, guard_c_exit, &state_c},
+    {EVT_CMD_A, gd_e_a, &state_a, gd_n_mode},
+    {EVT_CMD_B, gd_e_b, &state_b, gd_n_b},
+    {EVT_CMD_C, gd_e_c, &state_c, gd_n_c},
 };
 
 static struct trans a_trans[] = {
-    {EVT_A_TO_B, guard_b_exit, &state_b},
-    {EVT_A_TO_C, guard_c_exit, &state_c},
+    {EVT_A_TO_B, gd_e_b, &state_b, gd_n_b},
+    {EVT_A_TO_C, gd_e_c, &state_c, gd_n_c},
 };
 
 static struct trans b_trans[] = {
-    {EVT_B_TO_IDLE, NULL, &state_idle},
+    {EVT_B_TO_IDLE, gd_e_idle, &state_idle, gd_n_stop},
 };
 
 static struct trans c_trans[] = {
-    {EVT_C_TO_IDLE, NULL, &state_idle},
+    {EVT_C_TO_IDLE, gd_e_idle, &state_idle, gd_n_stop},
 };
 
 static struct state state_idle = {
@@ -208,7 +237,6 @@ int main(void)
                ret == FSM_CHANGED ? "FSM_CHANGED" : "FSM_NO_CHANGE",
                state_name(fsm_current(&sm)));
 
-        sleep(1);
     }
 
     printf("=== Demo Finished ===\n");

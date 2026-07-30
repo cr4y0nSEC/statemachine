@@ -26,13 +26,11 @@ static struct state *find_next(struct state *state, int event_type,
         struct trans *t = &state->trans[i];
         if (t->event != event_type)
             continue;
-        if (!t->guard) {
-            return t->next;
-        }
-        int ret = t->guard(state->data, ev);
-        if (ret < 0)
+        if (t->guard_enter && !t->guard_enter(state->data, ev))
             continue;
-        *next_event = ret;
+        if (t->guard_next) {
+            *next_event = t->guard_next(state->data, ev);
+        }
         return t->next;
     }
     return NULL;

@@ -6,8 +6,8 @@
 
 - **零依赖**：仅依赖 C 标准库（`stddef.h`、`stdbool.h`）
 - **轻量级**：核心代码不到 100 行，易于集成和移植
-- **守卫条件**：支持带条件的迁移（guard），可在运行时动态决定目标状态
-- **自动链式迁移**：状态内部触发的自动迁移会链式执行，直到稳定
+- **双守卫机制**：支持进入守卫（guard_enter）和链式守卫（guard_next）
+- **自动链式迁移**：guard_next 返回非零事件时自动触发下一跳迁移
 - **生命周期回调**：每个状态支持 `on_enter`、`on_action`、`on_exit` 三个回调
 
 ## 核心概念
@@ -23,8 +23,9 @@
 
 每个迁移包含：
 - **事件类型（event）**：触发该迁移的事件 ID
-- **守卫（guard）**：条件判断函数，返回 `NULL` 表示不满足条件（不迁移），返回非空则跳转到对应状态。设为 `NULL` 表示无条件，使用 `next` 字段指定的目标状态
-- **目标状态（next）**：当 `guard` 为 `NULL` 时的默认目标状态
+- **进入守卫（guard_enter）**：条件判断函数，返回 `true` 允许进入，`false` 跳过此条目
+- **目标状态（next）**：迁移的目标状态
+- **链式守卫（guard_next）**：返回下一个要触发的事件 ID（>0 继续链式迁移，0 停止）
 
 ### 事件（event）
 
@@ -62,41 +63,6 @@ gcc -I src src/statemachine.c test/test.c -o test_demo
 ./test_demo
 ```
 
-## 示例
-
-```c
-#include "statemachine.h"
-
-// 定义事件
-enum { EVT_GO = 1, EVT_BACK };
-
-// 定义状态
-static struct state state_a, state_b;
-
-static void a_action(void *data, struct event *ev) {
-    ev->type = EVT_GO;  // 自动触发下一事件
-}
-
-static struct trans a_trans[] = {
-    {EVT_GO, NULL, &state_b},
-};
-static struct trans b_trans[] = {
-    {EVT_BACK, NULL, &state_a},
-};
-
-static struct state state_a = {
-    .trans = a_trans, .trans_count = 1,
-    .on_action = a_action,
-};
-static struct state state_b = {
-    .trans = b_trans, .trans_count = 1,
-};
-
-// 使用
-struct fsm sm;
-fsm_init(&sm, &state_a);
-struct event ev = {.type = EVT_GO};
-fsm_handle_event(&sm, &ev);  // A -> B
 ```
 
 ## 目录结构
